@@ -1,0 +1,1 @@
+**A scale caption that starts with the unit, "(millions, except per share data)", is now read in earnings releases.** Pfizer's Q4 2024 total revenues came out as 17,763 USD and are now 17,763,000,000.

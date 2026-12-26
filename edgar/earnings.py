@@ -2602,6 +2602,12 @@ def _plausible_inherited_scale(df: pd.DataFrame, scale: Scale, declared=frozense
     return next((s for s in candidates if largest * s.value < _IMPLAUSIBLE_AMOUNT), Scale.UNITS)
 
 
+def _states_unit(text: str, unit: str) -> bool:
+    """Whether lower-case text states ``unit`` as a scale: "in millions", "(millions)", or
+    "(millions, except per share data)" as Pfizer prints it above its statements."""
+    return f'in {unit}' in text or bool(re.search(rf'\({unit}\s*[,)]', text))
+
+
 def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
                         declared_scales=frozenset(), row_types: Optional[List[RowType]] = None) -> Scale:
     """Detect scale from table caption, headers, early content, footer, or index labels."""
@@ -2629,11 +2635,11 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     for row in _title_rows(table_node):
         for cell in row.cells:
             content = cell.content.lower()
-            if 'in millions' in content or '(millions)' in content:
+            if _states_unit(content, 'millions'):
                 return Scale.MILLIONS
-            elif 'in thousands' in content or '(thousands)' in content:
+            elif _states_unit(content, 'thousands'):
                 return Scale.THOUSANDS
-            elif 'in billions' in content or '(billions)' in content:
+            elif _states_unit(content, 'billions'):
                 return Scale.BILLIONS
 
     # 4. Check footer rows
@@ -2653,11 +2659,11 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
     if hasattr(df, 'index'):
         for label in df.attrs.get('_scale_labels', df.index)[:5]:
             label_lower = str(label).lower()
-            if 'in millions' in label_lower or '(millions)' in label_lower:
+            if _states_unit(label_lower, 'millions'):
                 return Scale.MILLIONS
-            elif 'in thousands' in label_lower or '(thousands)' in label_lower:
+            elif _states_unit(label_lower, 'thousands'):
                 return Scale.THOUSANDS
-            elif 'in billions' in label_lower or '(billions)' in label_lower:
+            elif _states_unit(label_lower, 'billions'):
                 return Scale.BILLIONS
 
     # 6. Check preceding sibling nodes (scale text often in a paragraph before the table).
@@ -2668,11 +2674,11 @@ def _detect_table_scale(table_node, df: pd.DataFrame, default_scale: Scale,
         if declaration and declaration[2] is not None:
             return declaration[2]
         lower = text.lower()
-        if 'in thousands' in lower or '(thousands)' in lower:
+        if _states_unit(lower, 'thousands'):
             return Scale.THOUSANDS
-        elif 'in millions' in lower or '(millions)' in lower:
+        elif _states_unit(lower, 'millions'):
             return Scale.MILLIONS
-        elif 'in billions' in lower or '(billions)' in lower:
+        elif _states_unit(lower, 'billions'):
             return Scale.BILLIONS
 
     return _plausible_inherited_scale(df, default_scale, declared_scales, row_types)
