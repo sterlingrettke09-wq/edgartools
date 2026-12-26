@@ -2843,8 +2843,9 @@ def _align_by_position(header_rows, value_rows, label_end: int):
 
     rows = []
     used = set()
+    notes = _parenthesised_note_columns(value_rows, leaves)
     for value_cells in value_rows:
-        joined = _join_row_by_leaf(value_cells, leaves)
+        joined = _join_row_by_leaf([c for c in value_cells if c[0] not in notes], leaves)
         if joined is None:
             return None
         used.update(joined)
@@ -2855,6 +2856,32 @@ def _align_by_position(header_rows, value_rows, label_end: int):
         return None
     labels = [_leaf_label(cells, leaves[k]) for k in keep]
     return labels, [[_joined_value(row.get(k)) for k in keep] for row in rows]
+
+
+_PARENTHESISED_NOTE = re.compile(r'^\(\d{1,2}\)$')
+
+
+def _parenthesised_note_columns(value_rows, leaves) -> frozenset:
+    """Grid columns that hold only footnote references such as "(6)" after a header's own value.
+
+    Pfizer prints "$ 234" and then "(6)" in a cell of its own, both under "Other
+    (income)/deductions". "(6)" alone could be a negative amount, so a column counts only when
+    every cell in it is a small whole number in parentheses, and each one follows a figure in
+    the same row under the same header.
+    """
+    texts: Dict[int, List[bool]] = {}
+    for row in value_rows:
+        figures = set()  # the headers that already have a figure in this row
+        for (s, e, text) in row:
+            if not text:
+                continue
+            hits = _leaves_under(leaves, s, e)
+            header = hits[0] if len(hits) == 1 else None
+            follows = header is not None and header in figures
+            texts.setdefault(s, []).append(follows and bool(_PARENTHESISED_NOTE.match(text)))
+            if header is not None and any(ch.isdigit() for ch in text):
+                figures.add(header)
+    return frozenset(s for s, notes in texts.items() if all(notes))
 
 
 def _leaf_header_cells(header_rows, label_end: int, occupied: frozenset = frozenset()):

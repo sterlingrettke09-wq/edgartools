@@ -1,0 +1,1 @@
+**A footnote reference such as "(6)" in a cell of its own is no longer read as a negative amount in earnings release tables.** In the "Non-GAAP Adjusted" rows of Pfizer's Q4 2024 reconciliations it became -6 and pushed adjusted net income of 3,592 out of its column; the values now sit under their own headers.
